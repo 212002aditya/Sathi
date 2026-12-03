@@ -250,7 +250,7 @@ class MainActivity : Activity() {
             setBackgroundColor(bgColor)
             addView(
                 root,
-                ScrollView.LayoutParams(-1, -2)
+                android.view.ViewGroup.LayoutParams(-1, -2)
             )
         }
 
