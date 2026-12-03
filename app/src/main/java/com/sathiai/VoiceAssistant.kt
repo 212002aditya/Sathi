@@ -26,7 +26,6 @@ class VoiceAssistant(
         TextToSpeech(context.applicationContext, this)
 
     private var speechRecognizer: SpeechRecognizer? = null
-
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -35,8 +34,9 @@ class VoiceAssistant(
     override fun onInit(status: Int) {
         if (status == TextToSpeech.SUCCESS) {
             val result = tts?.setLanguage(Locale("hi", "IN"))
-            isTtsReady = result != TextToSpeech.LANG_MISSING_DATA &&
-                    result != TextToSpeech.LANG_NOT_SUPPORTED
+            isTtsReady =
+                result != TextToSpeech.LANG_MISSING_DATA &&
+                result != TextToSpeech.LANG_NOT_SUPPORTED
         }
     }
 
@@ -86,6 +86,7 @@ class VoiceAssistant(
             object : RecognitionListener {
 
                 override fun onResults(results: Bundle?) {
+
                     val spokenText = results
                         ?.getStringArrayList(
                             SpeechRecognizer.RESULTS_RECOGNITION
@@ -123,30 +124,35 @@ class VoiceAssistant(
         val apiKey = BuildConfig.GEMINI_API_KEY
 
         if (apiKey.isBlank()) {
-            speak("Gemini API key नहीं मिली। बिल्ड सेटिंग चेक करें")
+            speak("Gemini API Key नहीं मिली। बिल्ड सेटिंग चेक करें")
             return
         }
 
         speak("एक मिनट, मैं सोच रहा हूँ")
 
         executor.execute {
+
             var connection: HttpURLConnection? = null
 
             try {
+
                 val url = URL(
-                    "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent"
+                    "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"
                 )
 
                 connection =
                     (url.openConnection() as HttpURLConnection).apply {
+
                         requestMethod = "POST"
                         connectTimeout = 20000
-                        readTimeout = 30000
+                        readTimeout = 45000
                         doOutput = true
+
                         setRequestProperty(
                             "Content-Type",
                             "application/json"
                         )
+
                         setRequestProperty(
                             "x-goog-api-key",
                             apiKey
@@ -157,14 +163,17 @@ class VoiceAssistant(
                     JSONObject().put(
                         "text",
                         "तुम Sathi AI नाम के हिंदी वॉइस असिस्टेंट हो। " +
-                                "सरल, स्पष्ट और बातचीत वाली हिंदी में जवाब दो। " +
-                                "जवाब संक्षिप्त और उपयोगी रखो। " +
-                                "यूज़र का सवाल: $question"
+                        "सरल, स्पष्ट और बातचीत वाली हिंदी में जवाब दो। " +
+                        "जवाब उपयोगी और संक्षिप्त रखो। " +
+                        "यूज़र का सवाल: $question"
                     )
                 )
 
                 val contents = JSONArray().put(
-                    JSONObject().put("parts", parts)
+                    JSONObject().put(
+                        "parts",
+                        parts
+                    )
                 )
 
                 val requestBody = JSONObject()
@@ -172,49 +181,85 @@ class VoiceAssistant(
 
                 connection.outputStream.use { output ->
                     output.write(
-                        requestBody.toString().toByteArray(Charsets.UTF_8)
+                        requestBody.toString()
+                            .toByteArray(Charsets.UTF_8)
                     )
                 }
 
                 val responseCode = connection.responseCode
 
-                val responseText = if (responseCode in 200..299) {
-                    connection.inputStream.bufferedReader().use {
-                        it.readText()
+                val responseText =
+                    if (responseCode in 200..299) {
+                        connection.inputStream
+                            .bufferedReader()
+                            .use { it.readText() }
+                    } else {
+                        connection.errorStream
+                            ?.bufferedReader()
+                            ?.use { it.readText() }
+                            ?: ""
                     }
-                } else {
-                    connection.errorStream?.bufferedReader()?.use {
-                        it.readText()
-                    } ?: "API error: $responseCode"
-                }
 
                 if (responseCode !in 200..299) {
-                    Log.e("SATHI_GEMINI", responseText)
-                    mainHandler.post {
-                        speak("Gemini से जवाब नहीं मिला। कृपया बाद में कोशिश करें")
+
+                    Log.e(
+                        "SATHI_GEMINI",
+                        "HTTP $responseCode: $responseText"
+                    )
+
+                    val errorMessage = when (responseCode) {
+                        400 -> "रिक्वेस्ट में गलती है। Error 400"
+                        401 -> "API Key सही नहीं है। Error 401"
+                        403 -> "Gemini API की अनुमति नहीं मिली। Error 403"
+                        404 -> "Gemini मॉडल नहीं मिला। Error 404"
+                        429 -> "API की इस्तेमाल सीमा पूरी हो गई है। Error 429"
+                        500, 502, 503 -> "Google सर्वर में समस्या है। Error $responseCode"
+                        else -> "Gemini से कनेक्शन में Error $responseCode आया है"
                     }
+
+                    speak(errorMessage)
                     return@execute
                 }
 
                 val jsonResponse = JSONObject(responseText)
 
-                val answer = jsonResponse
-                    .getJSONArray("candidates")
-                    .getJSONObject(0)
-                    .getJSONObject("content")
-                    .getJSONArray("parts")
-                    .getJSONObject(0)
-                    .optString("text", "")
+                val candidates =
+                    jsonResponse.optJSONArray("candidates")
+
+                val answer = candidates
+                    ?.optJSONObject(0)
+                    ?.optJSONObject("content")
+                    ?.optJSONArray("parts")
+                    ?.let { responseParts ->
+                        (0 until responseParts.length())
+                            .mapNotNull {
+                                responseParts.optJSONObject(it)
+                                    ?.optString("text")
+                            }
+                            .filter { it.isNotBlank() }
+                            .joinToString(" ")
+                    } ?: ""
 
                 if (answer.isNotBlank()) {
                     speak(answer)
                 } else {
-                    speak("मुझे इस सवाल का जवाब नहीं मिला")
+                    Log.e(
+                        "SATHI_GEMINI",
+                        "Empty response: $responseText"
+                    )
+                    speak("Gemini से खाली जवाब मिला। दोबारा पूछिए")
                 }
 
             } catch (e: Exception) {
-                Log.e("SATHI_GEMINI", "Gemini request failed", e)
+
+                Log.e(
+                    "SATHI_GEMINI",
+                    "Request failed",
+                    e
+                )
+
                 speak("इंटरनेट या सर्वर में समस्या है। फिर से कोशिश करें")
+
             } finally {
                 connection?.disconnect()
             }
@@ -222,6 +267,7 @@ class VoiceAssistant(
     }
 
     fun stop() {
+
         speechRecognizer?.destroy()
         speechRecognizer = null
 
