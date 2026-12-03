@@ -1,81 +1,313 @@
+
 package com.sathiai
 
-import android.app.Activity
-import android.os.Bundle
-import android.widget.*
-import android.graphics.Color
-import android.view.Gravity
 import android.Manifest
 import android.content.pm.PackageManager
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.os.Bundle
+import android.view.Gravity
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
 
-class MainActivity : Activity() {
+class MainActivity : AppCompatActivity() {
 
     private lateinit var voice: VoiceAssistant
-    private lateinit var status: TextView
+    private lateinit var statusText: TextView
+    private lateinit var listenButton: Button
+
+    private val bgColor = Color.rgb(8, 13, 18)
+    private val cardColor = Color.rgb(17, 25, 32)
+    private val accentColor = Color.rgb(65, 190, 165)
+    private val mutedColor = Color.rgb(145, 160, 170)
+
+    companion object {
+        private const val MIC_PERMISSION = 101
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         voice = VoiceAssistant(this)
+        createDashboard()
+    }
 
-        val layout = LinearLayout(this)
-        layout.orientation = LinearLayout.VERTICAL
-        layout.gravity = Gravity.CENTER
-        layout.setPadding(30, 30, 30, 30)
-        layout.setBackgroundColor(Color.BLACK)
+    private fun createDashboard() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), dp(30), dp(24), dp(24))
+            setBackgroundColor(bgColor)
+        }
 
-        val title = TextView(this)
-        title.text = "SATHI AI"
-        title.textSize = 32f
-        title.setTextColor(Color.GREEN)
-        title.gravity = Gravity.CENTER
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
 
-        status = TextView(this)
-        status.text = "नमस्ते! मैं Sathi AI हूँ।"
-        status.textSize = 18f
-        status.setTextColor(Color.WHITE)
-        status.gravity = Gravity.CENTER
+        val logo = TextView(this).apply {
+            text = "SATHI"
+            textSize = 25f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+        }
 
-        val button = Button(this)
-        button.text = "🎤 Bolo Sathi"
+        val ai = TextView(this).apply {
+            text = " AI"
+            textSize = 25f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(accentColor)
+        }
 
-        button.setOnClickListener {
+        val brand = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(logo)
+            addView(ai)
+        }
 
-            if (ContextCompat.checkSelfPermission(
-                    this,
-                    Manifest.permission.RECORD_AUDIO
-                ) != PackageManager.PERMISSION_GRANTED
-            ) {
+        val online = TextView(this).apply {
+            text = "● ONLINE"
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(accentColor)
+            gravity = Gravity.CENTER
+        }
 
-                ActivityCompat.requestPermissions(
-                    this,
-                    arrayOf(Manifest.permission.RECORD_AUDIO),
-                    101
-                )
+        header.addView(
+            brand,
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+        header.addView(online)
 
-            } else {
+        root.addView(header)
 
-                status.text = "मैं सुन रहा हूँ..."
+        val heading = TextView(this).apply {
+            text = "Your Personal\nAI Companion"
+            textSize = 29f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setLineSpacing(dp(5).toFloat(), 1f)
+        }
 
-                voice.startListening { result ->
-                    runOnUiThread {
-                        status.text = "आपने कहा: $result"
-                    }
-                }
+        val headingParams = LinearLayout.LayoutParams(
+            -1, -2
+        ).apply {
+            topMargin = dp(48)
+        }
+        root.addView(heading, headingParams)
+
+        val subtitle = TextView(this).apply {
+            text = "A smarter way to interact with technology"
+            textSize = 13f
+            setTextColor(mutedColor)
+            gravity = Gravity.CENTER
+        }
+
+        root.addView(
+            subtitle,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(12)
+            }
+        )
+
+        val orb = TextView(this).apply {
+            text = "◉"
+            textSize = 76f
+            gravity = Gravity.CENTER
+            setTextColor(accentColor)
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.rgb(15, 31, 35))
+                setStroke(dp(2), accentColor)
             }
         }
 
-        layout.addView(title)
-        layout.addView(status)
-        layout.addView(button)
+        root.addView(
+            orb,
+            LinearLayout.LayoutParams(dp(190), dp(190)).apply {
+                topMargin = dp(45)
+                gravity = Gravity.CENTER
+            }
+        )
 
-        setContentView(layout)
+        val ready = TextView(this).apply {
+            text = "S A T H I   I S   R E A D Y"
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(accentColor)
+            gravity = Gravity.CENTER
+        }
+
+        root.addView(
+            ready,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(24)
+            }
+        )
+
+        statusText = TextView(this).apply {
+            text = "Tap below and talk to Sathi"
+            textSize = 14f
+            setTextColor(mutedColor)
+            gravity = Gravity.CENTER
+        }
+
+        root.addView(
+            statusText,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(12)
+            }
+        )
+
+        listenButton = Button(this).apply {
+            text = "🎙   TAP TO SPEAK"
+            textSize = 15f
+            isAllCaps = false
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(5, 20, 20))
+            background = roundedBackground(accentColor, 30)
+            setOnClickListener {
+                checkMicPermission()
+            }
+        }
+
+        root.addView(
+            listenButton,
+            LinearLayout.LayoutParams(-1, dp(58)).apply {
+                topMargin = dp(28)
+            }
+        )
+
+        val divider = TextView(this).apply {
+            text = "YOUR AI CONTROL CENTER"
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(mutedColor)
+            gravity = Gravity.CENTER
+        }
+
+        root.addView(
+            divider,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(35)
+                bottomMargin = dp(15)
+            }
+        )
+
+        val features = listOf(
+            "◈   VOICE ASSISTANT" to "Talk naturally with Sathi",
+            "⌘   SMART AI" to "Powered by Gemini AI",
+            "◉   PRIVACY FIRST" to "Your assistant, your control"
+        )
+
+        features.forEach { item ->
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(18), dp(14), dp(18), dp(14))
+                background = roundedBackground(cardColor, 18)
+            }
+
+            val title = TextView(this).apply {
+                text = item.first
+                textSize = 14f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(accentColor)
+            }
+
+            val description = TextView(this).apply {
+                text = item.second
+                textSize = 12f
+                setTextColor(mutedColor)
+            }
+
+            card.addView(title)
+            card.addView(description)
+
+            root.addView(
+                card,
+                LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(10)
+                }
+            )
+        }
+
+        val footer = TextView(this).apply {
+            text = "SATHI AI  •  YOUR DIGITAL COMPANION"
+            textSize = 10f
+            setTextColor(Color.rgb(90, 110, 120))
+            gravity = Gravity.CENTER
+        }
+
+        root.addView(
+            footer,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(12)
+            }
+        )
+
+        setContentView(root)
     }
 
-    override fun onDestroy() {
-        voice.stop()
-        super.onDestroy()
+    private fun checkMicPermission() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+            == PackageManager.PERMISSION_GRANTED
+        ) {
+            startVoice()
+        } else {
+            requestPermissions(
+                arrayOf(Manifest.permission.RECORD_AUDIO),
+                MIC_PERMISSION
+            )
+        }
+    }
+
+    private fun startVoice() {
+        statusText.text = "Listening... Speak now"
+        listenButton.isEnabled = false
+
+        voice.startListening { result ->
+            runOnUiThread {
+                statusText.text = result
+                listenButton.isEnabled = true
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(
+            requestCode, permissions, grantResults
+        )
+
+        if (requestCode == MIC_PERMISSION) {
+            if (grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            ) {
+                startVoice()
+            } else {
+                statusText.text = "Microphone permission is required"
+            }
+        }
+    }
+
+    private fun roundedBackground(
+        color: Int,
+        radius: Int
+    ): GradientDrawable {
+        return GradientDrawable().apply {
+            setColor(color)
+            cornerRadius = dp(radius).toFloat()
+        }
+    }
+
+    private fun dp(value: Int): Int {
+        return (value * resources.displayMetrics.density).toInt()
     }
 }
