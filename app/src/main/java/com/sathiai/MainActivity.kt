@@ -1,16 +1,19 @@
-
 package com.sathiai
 
 import android.Manifest
 import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 
 class MainActivity : Activity() {
@@ -18,6 +21,7 @@ class MainActivity : Activity() {
     private lateinit var voice: VoiceAssistant
     private lateinit var statusText: TextView
     private lateinit var listenButton: Button
+    private lateinit var profileImage: ImageView
 
     private val bgColor = Color.rgb(8, 13, 18)
     private val cardColor = Color.rgb(17, 25, 32)
@@ -26,11 +30,11 @@ class MainActivity : Activity() {
 
     companion object {
         private const val MIC_PERMISSION = 101
+        private const val PROFILE_REQUEST = 102
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         voice = VoiceAssistant(this)
         createDashboard()
     }
@@ -39,7 +43,7 @@ class MainActivity : Activity() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(24), dp(30), dp(24), dp(24))
+            setPadding(dp(22), dp(24), dp(22), dp(24))
             setBackgroundColor(bgColor)
         }
 
@@ -48,40 +52,43 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
 
-        val logo = TextView(this).apply {
-            text = "SATHI"
-            textSize = 25f
+        val brand = TextView(this).apply {
+            text = "SATHI AI"
+            textSize = 24f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
         }
 
-        val ai = TextView(this).apply {
-            text = " AI"
-            textSize = 25f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(accentColor)
-        }
-
-        val brand = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            addView(logo)
-            addView(ai)
-        }
-
-        val online = TextView(this).apply {
-            text = "● ONLINE"
-            textSize = 11f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(accentColor)
+        val profileFrame = LinearLayout(this).apply {
             gravity = Gravity.CENTER
+            background = ringBackground(Color.rgb(25, 210, 125))
+            setPadding(dp(3), dp(3), dp(3), dp(3))
         }
 
-        header.addView(
-            brand,
-            LinearLayout.LayoutParams(0, -2, 1f)
+        profileImage = ImageView(this).apply {
+            setImageResource(android.R.drawable.ic_menu_camera)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = roundedBackground(cardColor, 50)
+            clipToOutline = true
+            setOnClickListener { chooseProfilePhoto() }
+        }
+
+        profileFrame.addView(
+            profileImage,
+            LinearLayout.LayoutParams(dp(46), dp(46))
         )
-        header.addView(online)
+
+        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        header.addView(profileFrame)
         root.addView(header)
+
+        val profileHint = TextView(this).apply {
+            text = "Tap profile to add your photo"
+            textSize = 10f
+            setTextColor(mutedColor)
+            gravity = Gravity.END
+        }
+        root.addView(profileHint)
 
         val heading = TextView(this).apply {
             text = "Your Personal\nAI Companion"
@@ -91,11 +98,10 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setLineSpacing(dp(5).toFloat(), 1f)
         }
-
         root.addView(
             heading,
             LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(48)
+                topMargin = dp(38)
             }
         )
 
@@ -105,7 +111,6 @@ class MainActivity : Activity() {
             setTextColor(mutedColor)
             gravity = Gravity.CENTER
         }
-
         root.addView(
             subtitle,
             LinearLayout.LayoutParams(-1, -2).apply {
@@ -124,11 +129,10 @@ class MainActivity : Activity() {
                 setStroke(dp(2), accentColor)
             }
         }
-
         root.addView(
             orb,
-            LinearLayout.LayoutParams(dp(190), dp(190)).apply {
-                topMargin = dp(45)
+            LinearLayout.LayoutParams(dp(180), dp(180)).apply {
+                topMargin = dp(38)
                 gravity = Gravity.CENTER
             }
         )
@@ -140,11 +144,10 @@ class MainActivity : Activity() {
             setTextColor(accentColor)
             gravity = Gravity.CENTER
         }
-
         root.addView(
             ready,
             LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(24)
+                topMargin = dp(22)
             }
         )
 
@@ -154,7 +157,6 @@ class MainActivity : Activity() {
             setTextColor(mutedColor)
             gravity = Gravity.CENTER
         }
-
         root.addView(
             statusText,
             LinearLayout.LayoutParams(-1, -2).apply {
@@ -169,32 +171,27 @@ class MainActivity : Activity() {
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.rgb(5, 20, 20))
             background = roundedBackground(accentColor, 30)
-
-            setOnClickListener {
-                checkMicPermission()
-            }
+            setOnClickListener { checkMicPermission() }
         }
-
         root.addView(
             listenButton,
             LinearLayout.LayoutParams(-1, dp(58)).apply {
-                topMargin = dp(28)
+                topMargin = dp(25)
             }
         )
 
-        val divider = TextView(this).apply {
+        val section = TextView(this).apply {
             text = "YOUR AI CONTROL CENTER"
             textSize = 11f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(mutedColor)
             gravity = Gravity.CENTER
         }
-
         root.addView(
-            divider,
+            section,
             LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(35)
-                bottomMargin = dp(15)
+                topMargin = dp(32)
+                bottomMargin = dp(14)
             }
         )
 
@@ -241,7 +238,6 @@ class MainActivity : Activity() {
             setTextColor(Color.rgb(90, 110, 120))
             gravity = Gravity.CENTER
         }
-
         root.addView(
             footer,
             LinearLayout.LayoutParams(-1, -2).apply {
@@ -249,7 +245,48 @@ class MainActivity : Activity() {
             }
         )
 
-        setContentView(root)
+        val scrollView = ScrollView(this).apply {
+            isFillViewport = true
+            setBackgroundColor(bgColor)
+            addView(
+                root,
+                ScrollView.LayoutParams(-1, -2)
+            )
+        }
+
+        setContentView(scrollView)
+    }
+
+    private fun chooseProfilePhoto() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "image/*"
+        }
+        startActivityForResult(intent, PROFILE_REQUEST)
+    }
+
+    @Deprecated("Use Activity Result API in a future update")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == PROFILE_REQUEST &&
+            resultCode == RESULT_OK
+        ) {
+            data?.data?.let { uri: Uri ->
+                try {
+                    contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                } catch (_: Exception) {
+                }
+                profileImage.setImageURI(uri)
+            }
+        }
     }
 
     private fun checkMicPermission() {
@@ -277,7 +314,8 @@ class MainActivity : Activity() {
                 }
             }
         } catch (e: Exception) {
-            statusText.text = "Voice error: ${e.message ?: "Please try again"}"
+            statusText.text =
+                "Voice error: ${e.message ?: "Please try again"}"
             listenButton.isEnabled = true
         }
     }
@@ -301,6 +339,13 @@ class MainActivity : Activity() {
             } else {
                 statusText.text = "Microphone permission is required"
             }
+        }
+    }
+
+    private fun ringBackground(color: Int): GradientDrawable {
+        return GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(color)
         }
     }
 
