@@ -4,6 +4,11 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+val geminiApiKey = System.getenv("GEMINI_API_KEY") ?: ""
+val escapedGeminiApiKey = geminiApiKey
+    .replace("\\", "\\\\")
+    .replace("\"", "\\\"")
+
 android {
     namespace = "com.sathiai"
     compileSdk = 35
@@ -14,6 +19,16 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0"
+
+        buildConfigField(
+            "String",
+            "GEMINI_API_KEY",
+            "\"$escapedGeminiApiKey\""
+        )
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     compileOptions {
