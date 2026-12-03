@@ -2,6 +2,7 @@
 package com.sathiai
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
@@ -11,9 +12,8 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
 
-class MainActivity : AppCompatActivity() {
+class MainActivity : Activity() {
 
     private lateinit var voice: VoiceAssistant
     private lateinit var statusText: TextView
@@ -81,7 +81,6 @@ class MainActivity : AppCompatActivity() {
             LinearLayout.LayoutParams(0, -2, 1f)
         )
         header.addView(online)
-
         root.addView(header)
 
         val heading = TextView(this).apply {
@@ -93,12 +92,12 @@ class MainActivity : AppCompatActivity() {
             setLineSpacing(dp(5).toFloat(), 1f)
         }
 
-        val headingParams = LinearLayout.LayoutParams(
-            -1, -2
-        ).apply {
-            topMargin = dp(48)
-        }
-        root.addView(heading, headingParams)
+        root.addView(
+            heading,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = dp(48)
+            }
+        )
 
         val subtitle = TextView(this).apply {
             text = "A smarter way to interact with technology"
@@ -170,6 +169,7 @@ class MainActivity : AppCompatActivity() {
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.rgb(5, 20, 20))
             background = roundedBackground(accentColor, 30)
+
             setOnClickListener {
                 checkMicPermission()
             }
@@ -269,11 +269,16 @@ class MainActivity : AppCompatActivity() {
         statusText.text = "Listening... Speak now"
         listenButton.isEnabled = false
 
-        voice.startListening { result ->
-            runOnUiThread {
-                statusText.text = result
-                listenButton.isEnabled = true
+        try {
+            voice.startListening { result ->
+                runOnUiThread {
+                    statusText.text = result
+                    listenButton.isEnabled = true
+                }
             }
+        } catch (e: Exception) {
+            statusText.text = "Voice error: ${e.message ?: "Please try again"}"
+            listenButton.isEnabled = true
         }
     }
 
@@ -283,7 +288,9 @@ class MainActivity : AppCompatActivity() {
         grantResults: IntArray
     ) {
         super.onRequestPermissionsResult(
-            requestCode, permissions, grantResults
+            requestCode,
+            permissions,
+            grantResults
         )
 
         if (requestCode == MIC_PERMISSION) {
@@ -309,5 +316,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun dp(value: Int): Int {
         return (value * resources.displayMetrics.density).toInt()
+    }
+
+    override fun onDestroy() {
+        voice.stop()
+        super.onDestroy()
     }
 }
