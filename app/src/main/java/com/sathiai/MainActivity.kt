@@ -30,29 +30,39 @@ class MainActivity : Activity() {
         title.text = "SATHI AI"
         title.textSize = 32f
         title.setTextColor(Color.GREEN)
+        title.gravity = Gravity.CENTER
 
         status = TextView(this)
-        status.text = "Namaste! Main Sathi AI hoon."
+        status.text = "नमस्ते! मैं Sathi AI हूँ।"
         status.textSize = 18f
         status.setTextColor(Color.WHITE)
+        status.gravity = Gravity.CENTER
 
         val button = Button(this)
         button.text = "🎤 Bolo Sathi"
 
         button.setOnClickListener {
+
             if (ContextCompat.checkSelfPermission(
-                    this, Manifest.permission.RECORD_AUDIO
-                ) != PackageManager.PERMISSION_GRANTED) {
+                    this,
+                    Manifest.permission.RECORD_AUDIO
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+
                 ActivityCompat.requestPermissions(
                     this,
                     arrayOf(Manifest.permission.RECORD_AUDIO),
                     101
                 )
+
             } else {
-                status.text = "Main sun raha hoon..."
+
+                status.text = "मैं सुन रहा हूँ..."
+
                 voice.startListening { result ->
-                    status.text = result
-                    voice.speak("Aapne kaha $result")
+                    runOnUiThread {
+                        status.text = "आपने कहा: $result"
+                    }
                 }
             }
         }
