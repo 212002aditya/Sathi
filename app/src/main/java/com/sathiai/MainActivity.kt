@@ -5,11 +5,15 @@ import android.Manifest
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
@@ -19,8 +23,11 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.animation.ValueAnimator
 import org.json.JSONArray
 import org.json.JSONObject
+import kotlin.math.PI
+import kotlin.math.sin
 
 class MainActivity : Activity() {
 
@@ -28,17 +35,16 @@ class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
     private lateinit var statusText: TextView
-    private lateinit var profileImage: ImageView
 
-    private var currentScreen = "Home"
     private var profileUri = ""
+    private var currentScreen = "Home"
+    private var currentSessionId = 0L
 
     private val preferences by lazy {
         getSharedPreferences("sathi_data", MODE_PRIVATE)
     }
 
     private val sessions = mutableListOf<ChatSession>()
-    private var currentSessionId: Long = 0L
 
     private val bg = Color.rgb(8, 13, 18)
     private val card = Color.rgb(17, 25, 32)
@@ -75,7 +81,7 @@ class MainActivity : Activity() {
         showScreen("Home")
     }
 
-    // ---------------- MAIN SCREEN ----------------
+    // MAIN SCREEN
 
     private fun showScreen(screen: String) {
 
@@ -95,7 +101,7 @@ class MainActivity : Activity() {
 
         content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(18), dp(18), dp(20))
+            setPadding(dp(20), dp(18), dp(20), dp(22))
         }
 
         scroll.addView(
@@ -118,41 +124,41 @@ class MainActivity : Activity() {
         }
 
         addBottomNavigation()
-
         setContentView(root)
     }
 
-    // ---------------- HEADER ----------------
+    // HEADER
 
     private fun addHeader() {
 
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(18), dp(14), dp(18), dp(14))
+            setPadding(dp(20), dp(12), dp(16), dp(12))
             setBackgroundColor(card)
         }
 
-        val title = TextView(this).apply {
+        val brand = TextView(this).apply {
             text = "SATHI AI"
-            textSize = 22f
+            textSize = 23f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(white)
+            letterSpacing = 0.08f
         }
 
-        val settings = Button(this).apply {
+        val settings = TextView(this).apply {
             text = "⚙"
-            textSize = 20f
-            isAllCaps = false
+            textSize = 23f
+            gravity = Gravity.CENTER
             setTextColor(accent)
-            background = transparentBackground()
+            setPadding(dp(12), dp(5), dp(5), dp(5))
             setOnClickListener {
                 showScreen("Settings")
             }
         }
 
         header.addView(
-            title,
+            brand,
             LinearLayout.LayoutParams(0, -2, 1f)
         )
 
@@ -164,13 +170,13 @@ class MainActivity : Activity() {
         )
     }
 
-    // ---------------- HOME ----------------
+    // HOME
 
     private fun buildHome() {
 
         addText(
             "Namaste!",
-            30f,
+            29f,
             white,
             true,
             Gravity.CENTER,
@@ -179,88 +185,87 @@ class MainActivity : Activity() {
 
         addText(
             "Main Sathi AI hoon, aapka digital dost.",
-            14f,
+            13f,
             muted,
             false,
+            Gravity.CENTER,
+            7
+        )
+
+        val orb = IdleRobotView(this)
+
+        content.addView(
+            orb,
+            LinearLayout.LayoutParams(dp(155), dp(155)).apply {
+                gravity = Gravity.CENTER
+                topMargin = dp(24)
+                bottomMargin = dp(15)
+            }
+        )
+
+        addText(
+            "S A T H I   I S   R E A D Y",
+            12f,
+            accent,
+            true,
             Gravity.CENTER,
             8
         )
 
-        val orb = TextView(this).apply {
-            text = "◉"
-            textSize = 78f
-            gravity = Gravity.CENTER
-            setTextColor(accent)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.rgb(15, 31, 35))
-                setStroke(dp(2), accent)
-            }
-        }
-
-        content.addView(
-            orb,
-            LinearLayout.LayoutParams(dp(150), dp(150)).apply {
-                gravity = Gravity.CENTER
-                topMargin = dp(25)
-                bottomMargin = dp(18)
-            }
+        addText(
+            "Your personal AI companion",
+            12f,
+            muted,
+            false,
+            Gravity.CENTER,
+            6
         )
 
-        statusText = TextView(this).apply {
-            text = "Sathi is ready"
-            textSize = 14f
-            gravity = Gravity.CENTER
-            setTextColor(accent)
-        }
-
-        content.addView(statusText)
-
         addActionCard(
-            "🎙  Voice Assistant",
-            "Sathi se bolkar baat karein"
+            "◈   VOICE ASSISTANT",
+            "Talk naturally with Sathi"
         ) {
             showScreen("Voice")
         }
 
         addActionCard(
-            "◈  Chat with Sathi",
-            "Message likhkar baat karein"
+            "⌘   CHAT WITH SATHI",
+            "Type a message and get an answer"
         ) {
             showScreen("Chat")
         }
 
         addActionCard(
-            "▤  Chat History",
-            "Purani baatcheet dekhein"
+            "▤   CHAT HISTORY",
+            "Open your previous conversations"
         ) {
             showScreen("History")
         }
 
         addActionCard(
-            "👤  My Profile",
-            "Apni profile dekhein"
+            "●   MY PROFILE",
+            "Manage your profile"
         ) {
             showScreen("Profile")
         }
 
         addText(
-            "YOUR PERSONAL AI COMPANION",
+            "SATHI AI  •  YOUR DIGITAL COMPANION",
             10f,
             muted,
             true,
             Gravity.CENTER,
-            25
+            22
         )
     }
 
-    // ---------------- CHAT ----------------
+    // CHAT
 
     private fun buildChat() {
 
         addText(
             "Chat with Sathi",
-            23f,
+            24f,
             white,
             true,
             Gravity.START,
@@ -284,15 +289,6 @@ class MainActivity : Activity() {
             }
         }
 
-        addText(
-            "Message likhein aur Send dabayein.",
-            12f,
-            muted,
-            false,
-            Gravity.START,
-            12
-        )
-
         val input = EditText(this).apply {
             hint = "Type a message..."
             textSize = 15f
@@ -302,8 +298,8 @@ class MainActivity : Activity() {
             background = rounded(bg, 18)
             maxLines = 3
             imeOptions = EditorInfo.IME_ACTION_SEND
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or
-                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE or
+            inputType =
+                android.text.InputType.TYPE_CLASS_TEXT or
                 android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
 
             setOnEditorActionListener { _, actionId, _ ->
@@ -314,47 +310,41 @@ class MainActivity : Activity() {
                         sendQuestion(message)
                     }
                     true
-                } else {
-                    false
-                }
+                } else false
             }
         }
 
         content.addView(
             input,
-            LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(12)
+            LinearLayout.LayoutParams(-1, dp(52)).apply {
+                topMargin = dp(16)
             }
         )
 
-        val send = makeButton("SEND") {
-            val message = input.text.toString().trim()
-
-            if (message.isNotEmpty()) {
-                input.setText("")
-                sendQuestion(message)
-            } else {
-                input.error = "Message likhiye"
-            }
-        }
-
         content.addView(
-            send,
+            makeButton("SEND") {
+                val message = input.text.toString().trim()
+
+                if (message.isNotEmpty()) {
+                    input.setText("")
+                    sendQuestion(message)
+                } else {
+                    input.error = "Message likhiye"
+                }
+            },
             LinearLayout.LayoutParams(-1, dp(50)).apply {
                 topMargin = dp(10)
             }
         )
 
-        val newChat = makeButton("＋  New Chat") {
-            currentSessionId = 0L
-            preferences.edit()
-                .putLong("current_session", 0L)
-                .apply()
-            showScreen("Chat")
-        }
-
         content.addView(
-            newChat,
+            makeButton("＋  NEW CHAT") {
+                currentSessionId = 0L
+                preferences.edit()
+                    .putLong("current_session", 0L)
+                    .apply()
+                showScreen("Chat")
+            },
             LinearLayout.LayoutParams(-1, dp(48)).apply {
                 topMargin = dp(12)
             }
@@ -376,8 +366,9 @@ class MainActivity : Activity() {
 
         voice.askText(question) { answer ->
             runOnUiThread {
-                val active = getCurrentSession()
-                active.messages.add(ChatMessage(answer, false))
+                getCurrentSession().messages.add(
+                    ChatMessage(answer, false)
+                )
                 saveHistory()
                 showScreen("Chat")
             }
@@ -396,7 +387,6 @@ class MainActivity : Activity() {
             textSize = 14f
             setTextColor(if (message.isUser) white else accent)
             setPadding(dp(14), dp(12), dp(14), dp(12))
-
             background = rounded(
                 if (message.isUser)
                     Color.rgb(28, 52, 58)
@@ -414,7 +404,7 @@ class MainActivity : Activity() {
         )
     }
 
-    // ---------------- VOICE ----------------
+    // VOICE
 
     private fun buildVoice() {
 
@@ -424,32 +414,20 @@ class MainActivity : Activity() {
             white,
             true,
             Gravity.CENTER,
-            18
+            15
         )
 
-        val orb = TextView(this).apply {
-            text = "🎙"
-            textSize = 65f
-            gravity = Gravity.CENTER
-            setTextColor(accent)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.rgb(15, 31, 35))
-                setStroke(dp(2), accent)
-            }
-        }
-
         content.addView(
-            orb,
-            LinearLayout.LayoutParams(dp(145), dp(145)).apply {
+            IdleRobotView(this),
+            LinearLayout.LayoutParams(dp(155), dp(155)).apply {
                 gravity = Gravity.CENTER
-                topMargin = dp(25)
-                bottomMargin = dp(25)
+                topMargin = dp(22)
+                bottomMargin = dp(20)
             }
         )
 
         statusText = TextView(this).apply {
-            text = "Tap the button and speak"
+            text = "Tap below and speak"
             textSize = 14f
             gravity = Gravity.CENTER
             setTextColor(muted)
@@ -458,15 +436,15 @@ class MainActivity : Activity() {
         content.addView(statusText)
 
         addActionCard(
-            "🎙  TAP TO SPEAK",
+            "🎙   TAP TO SPEAK",
             "Sathi aapki baat sunega"
         ) {
             checkMicPermission()
         }
 
         addActionCard(
-            "◈  Open Chat",
-            "Text se baat karne ke liye"
+            "◈   OPEN CHAT",
+            "Type karke baat karein"
         ) {
             showScreen("Chat")
         }
@@ -496,10 +474,15 @@ class MainActivity : Activity() {
                 { result ->
                     runOnUiThread {
                         val session = getCurrentSession()
+
                         if (session.messages.isEmpty()) {
                             session.title = result.take(35)
                         }
-                        session.messages.add(ChatMessage(result, true))
+
+                        session.messages.add(
+                            ChatMessage(result, true)
+                        )
+
                         saveHistory()
                         statusText.text = "Sathi is thinking..."
                     }
@@ -519,7 +502,7 @@ class MainActivity : Activity() {
         }
     }
 
-    // ---------------- HISTORY ----------------
+    // HISTORY
 
     private fun buildHistory() {
 
@@ -529,7 +512,7 @@ class MainActivity : Activity() {
             white,
             true,
             Gravity.START,
-            15
+            12
         )
 
         if (sessions.isEmpty()) {
@@ -546,7 +529,7 @@ class MainActivity : Activity() {
             sessions.asReversed().forEach { session ->
 
                 addActionCard(
-                    "◈  ${session.title}",
+                    "◈   ${session.title}",
                     "${session.messages.size} messages"
                 ) {
                     currentSessionId = session.id
@@ -558,8 +541,8 @@ class MainActivity : Activity() {
             }
 
             addActionCard(
-                "Clear All History",
-                "Saved conversations delete karein"
+                "CLEAR ALL HISTORY",
+                "Delete all saved conversations"
             ) {
                 clearHistory()
             }
@@ -570,7 +553,6 @@ class MainActivity : Activity() {
 
         sessions.clear()
         currentSessionId = 0L
-
         saveHistory()
 
         Toast.makeText(
@@ -582,7 +564,7 @@ class MainActivity : Activity() {
         showScreen("History")
     }
 
-    // ---------------- PROFILE ----------------
+    // PROFILE
 
     private fun buildProfile() {
 
@@ -592,10 +574,10 @@ class MainActivity : Activity() {
             white,
             true,
             Gravity.CENTER,
-            20
+            18
         )
 
-        profileImage = ImageView(this).apply {
+        val image = ImageView(this).apply {
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = rounded(card, 80)
             clipToOutline = true
@@ -616,16 +598,15 @@ class MainActivity : Activity() {
         }
 
         content.addView(
-            profileImage,
+            image,
             LinearLayout.LayoutParams(dp(120), dp(120)).apply {
                 gravity = Gravity.CENTER
-                topMargin = dp(15)
-                bottomMargin = dp(15)
+                topMargin = dp(20)
             }
         )
 
         addActionCard(
-            "📷  Change Profile Photo",
+            "📷   CHANGE PROFILE PHOTO",
             "Gallery se photo select karein"
         ) {
             chooseProfilePhoto()
@@ -637,7 +618,7 @@ class MainActivity : Activity() {
             white,
             true,
             Gravity.CENTER,
-            20
+            22
         )
 
         addText(
@@ -670,6 +651,7 @@ class MainActivity : Activity() {
 
         if (requestCode == PROFILE_REQUEST && resultCode == RESULT_OK) {
             data?.data?.let { uri ->
+
                 try {
                     contentResolver.takePersistableUriPermission(
                         uri,
@@ -679,6 +661,7 @@ class MainActivity : Activity() {
                 }
 
                 profileUri = uri.toString()
+
                 preferences.edit()
                     .putString("profile_uri", profileUri)
                     .apply()
@@ -688,7 +671,7 @@ class MainActivity : Activity() {
         }
     }
 
-    // ---------------- SETTINGS ----------------
+    // SETTINGS
 
     private fun buildSettings() {
 
@@ -698,25 +681,25 @@ class MainActivity : Activity() {
             white,
             true,
             Gravity.START,
-            18
+            15
         )
 
         addActionCard(
-            "◈  Chat History",
-            "Saved conversations manage karein"
+            "◈   CHAT HISTORY",
+            "Manage saved conversations"
         ) {
             showScreen("History")
         }
 
         addActionCard(
-            "👤  Profile",
-            "Profile photo change karein"
+            "●   PROFILE",
+            "Change your profile photo"
         ) {
             showScreen("Profile")
         }
 
         addActionCard(
-            "ℹ  About Sathi AI",
+            "ℹ   ABOUT SATHI AI",
             "Your personal digital companion"
         ) {
             Toast.makeText(
@@ -727,19 +710,19 @@ class MainActivity : Activity() {
         }
 
         addActionCard(
-            "Privacy",
-            "Aapke phone par saved chat history"
+            "PRIVACY",
+            "Chat history is stored locally on this device"
         ) {
             Toast.makeText(
                 this,
-                "Chat history is saved locally on this device.",
+                "Your saved chat history is stored on this device.",
                 Toast.LENGTH_LONG
             ).show()
         }
 
         addActionCard(
-            "Clear Chat History",
-            "Saari saved conversations delete karein"
+            "CLEAR CHAT HISTORY",
+            "Delete all saved conversations"
         ) {
             clearHistory()
         }
@@ -754,7 +737,7 @@ class MainActivity : Activity() {
         )
     }
 
-    // ---------------- BOTTOM NAVIGATION ----------------
+    // BOTTOM NAVIGATION
 
     private fun addBottomNavigation() {
 
@@ -762,38 +745,65 @@ class MainActivity : Activity() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setBackgroundColor(card)
-            setPadding(dp(3), dp(8), dp(3), dp(8))
+            setPadding(dp(4), dp(5), dp(4), dp(5))
         }
 
         val items = listOf(
             "Home" to "⌂",
-            "Chat" to "◈",
-            "Voice" to "🎙",
+            "Chat" to "◇",
+            "Voice" to "◉",
             "History" to "▤",
             "Profile" to "●"
         )
 
         items.forEach { item ->
 
-            val button = TextView(this).apply {
-                text = "${item.second}\n${item.first}"
-                textSize = 11f
+            val selected = currentScreen == item.first
+
+            val itemLayout = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(
-                    if (currentScreen == item.first) accent else muted
-                )
-
-                setPadding(dp(4), dp(5), dp(4), dp(5))
-
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(2), dp(4), dp(2), dp(4))
                 setOnClickListener {
                     showScreen(item.first)
                 }
             }
 
+            val icon = TextView(this).apply {
+                text = item.second
+                textSize = 21f
+                gravity = Gravity.CENTER
+                setTextColor(if (selected) accent else muted)
+                typeface = Typeface.DEFAULT_BOLD
+            }
+
+            val label = TextView(this).apply {
+                text = item.first
+                textSize = 10f
+                gravity = Gravity.CENTER
+                setTextColor(if (selected) accent else muted)
+                typeface = if (selected)
+                    Typeface.DEFAULT_BOLD
+                else
+                    Typeface.DEFAULT
+                maxLines = 1
+            }
+
+            itemLayout.addView(
+                icon,
+                LinearLayout.LayoutParams(-1, dp(25))
+            )
+
+            itemLayout.addView(
+                label,
+                LinearLayout.LayoutParams(-1, dp(18))
+            )
+
             nav.addView(
-                button,
-                LinearLayout.LayoutParams(0, dp(52), 1f)
+                itemLayout,
+                LinearLayout.LayoutParams(0, dp(48), 1f)
             )
         }
 
@@ -803,7 +813,7 @@ class MainActivity : Activity() {
         )
     }
 
-    // ---------------- HISTORY STORAGE ----------------
+    // HISTORY STORAGE
 
     private fun getCurrentSession(): ChatSession {
 
@@ -821,7 +831,6 @@ class MainActivity : Activity() {
 
         sessions.add(session)
         currentSessionId = session.id
-
         saveHistory()
 
         return session
@@ -894,7 +903,7 @@ class MainActivity : Activity() {
         }
     }
 
-    // ---------------- UI HELPERS ----------------
+    // UI HELPERS
 
     private fun addText(
         value: String,
@@ -932,7 +941,7 @@ class MainActivity : Activity() {
 
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(15), dp(16), dp(15))
+            setPadding(dp(16), dp(13), dp(16), dp(13))
             background = rounded(card, 16)
             isClickable = true
             isFocusable = true
@@ -941,7 +950,7 @@ class MainActivity : Activity() {
 
         val heading = TextView(this).apply {
             text = title
-            textSize = 15f
+            textSize = 14f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(accent)
         }
@@ -958,7 +967,7 @@ class MainActivity : Activity() {
         content.addView(
             box,
             LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(12)
+                topMargin = dp(10)
             }
         )
     }
@@ -990,17 +999,11 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun transparentBackground(): GradientDrawable {
-        return GradientDrawable().apply {
-            setColor(Color.TRANSPARENT)
-        }
-    }
-
     private fun dp(value: Int): Int {
         return (value * resources.displayMetrics.density).toInt()
     }
 
-    // ---------------- PERMISSION RESULT ----------------
+    // PERMISSION RESULT
 
     override fun onRequestPermissionsResult(
         requestCode: Int,
@@ -1032,12 +1035,10 @@ class MainActivity : Activity() {
 
     override fun onBackPressed() {
 
-        when (currentScreen) {
-            "Home" -> super.onBackPressed()
-            "Settings", "Profile", "History", "Voice", "Chat" -> {
-                showScreen("Home")
-            }
-            else -> showScreen("Home")
+        if (currentScreen == "Home") {
+            super.onBackPressed()
+        } else {
+            showScreen("Home")
         }
     }
 
@@ -1046,5 +1047,178 @@ class MainActivity : Activity() {
             voice.stop()
         }
         super.onDestroy()
+    }
+}
+
+// IDLE ROBOT ANIMATION
+
+class IdleRobotView(context: android.content.Context) : View(context) {
+
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    private var animation = 0f
+
+    private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 3000
+        repeatCount = ValueAnimator.INFINITE
+
+        addUpdateListener {
+            animation = it.animatedValue as Float
+            invalidate()
+        }
+    }
+
+    private val teal = Color.rgb(65, 220, 190)
+    private val dark = Color.rgb(8, 20, 25)
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        if (!animator.isStarted) animator.start()
+    }
+
+    override fun onDetachedFromWindow() {
+        animator.cancel()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+
+        val cx = width / 2f
+        val cy = height / 2f
+        val radius = minOf(width, height) * 0.46f
+
+        val pulse = 1f + 0.025f *
+            sin(animation * PI * 2).toFloat()
+
+        // OUTER GLOW
+
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 4f
+        paint.color = teal
+        paint.alpha = 65
+
+        canvas.drawCircle(
+            cx,
+            cy,
+            radius * pulse,
+            paint
+        )
+
+        paint.strokeWidth = 2f
+        paint.alpha = 170
+
+        canvas.drawCircle(
+            cx,
+            cy,
+            radius * 0.86f,
+            paint
+        )
+
+        // ROBOT HEAD
+
+        paint.style = Paint.Style.FILL
+        paint.color = Color.rgb(18, 65, 67)
+
+        canvas.drawRoundRect(
+            cx - radius * 0.65f,
+            cy - radius * 0.48f,
+            cx + radius * 0.65f,
+            cy + radius * 0.48f,
+            radius * 0.35f,
+            radius * 0.35f,
+            paint
+        )
+
+        // FACE SCREEN
+
+        paint.color = dark
+
+        canvas.drawRoundRect(
+            cx - radius * 0.53f,
+            cy - radius * 0.37f,
+            cx + radius * 0.53f,
+            cy + radius * 0.37f,
+            radius * 0.28f,
+            radius * 0.28f,
+            paint
+        )
+
+        // ANTENNA
+
+        paint.color = teal
+        paint.strokeWidth = 3f
+
+        canvas.drawLine(
+            cx,
+            cy - radius * 0.48f,
+            cx,
+            cy - radius * 0.69f,
+            paint
+        )
+
+        canvas.drawCircle(
+            cx,
+            cy - radius * 0.73f,
+            radius * 0.065f,
+            paint
+        )
+
+        // BLINKING EYES
+
+        val blink = when {
+            animation in 0.42f..0.49f -> 0.12f
+            animation in 0.51f..0.57f -> 0.12f
+            else -> 1f
+        }
+
+        val eyeY = cy - radius * 0.04f
+        val eyeRadius = radius * 0.105f
+
+        paint.color = teal
+
+        canvas.save()
+        canvas.scale(1f, blink, cx, eyeY)
+
+        canvas.drawCircle(
+            cx - radius * 0.27f,
+            eyeY,
+            eyeRadius,
+            paint
+        )
+
+        canvas.drawCircle(
+            cx + radius * 0.27f,
+            eyeY,
+            eyeRadius,
+            paint
+        )
+
+        canvas.restore()
+
+        // SMILING MOUTH
+
+        paint.style = Paint.Style.STROKE
+        paint.strokeWidth = 3.5f
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.color = teal
+
+        val smile = Path().apply {
+            moveTo(
+                cx - radius * 0.13f,
+                cy + radius * 0.19f
+            )
+
+            quadTo(
+                cx,
+                cy + radius * 0.34f,
+                cx + radius * 0.13f,
+                cy + radius * 0.19f
+            )
+        }
+
+        canvas.drawPath(smile, paint)
+
+        paint.style = Paint.Style.FILL
     }
 }
