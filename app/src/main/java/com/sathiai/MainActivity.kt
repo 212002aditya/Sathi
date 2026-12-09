@@ -8,12 +8,12 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -242,9 +242,10 @@ class MainActivity : Activity() {
             orientation = LinearLayout.VERTICAL
         }
 
+        // FIX 1: ScrollView child LayoutParams
         chatScroll.addView(
             chatMessages,
-            ScrollView.LayoutParams(-1, -2)
+            FrameLayout.LayoutParams(-1, -2)
         )
 
         chatCard.addView(
@@ -316,9 +317,10 @@ class MainActivity : Activity() {
             }
         )
 
+        // FIX 2: Main ScrollView child LayoutParams
         scrollView.addView(
             content,
-            ScrollView.LayoutParams(-1, -2)
+            FrameLayout.LayoutParams(-1, -2)
         )
 
         root.addView(
@@ -407,11 +409,11 @@ class MainActivity : Activity() {
 
         voice.askText(question) { answer ->
 
-            addMessage(answer, false)
-
-            statusText.text = "Sathi is ready"
-
-            sendButton.isEnabled = true
+            runOnUiThread {
+                addMessage(answer, false)
+                statusText.text = "Sathi is ready"
+                sendButton.isEnabled = true
+            }
         }
     }
 
