@@ -1,3 +1,4 @@
+
 package com.sathiai
 
 import android.content.Context
@@ -21,6 +22,13 @@ class VoiceAssistant(
     private val context: Context
 ) : TextToSpeech.OnInitListener {
 
+    companion object {
+        private const val TAG = "SATHI_GEMINI"
+
+        private const val API_URL =
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent"
+    }
+
     private var tts: TextToSpeech? =
         TextToSpeech(context.applicationContext, this)
 
@@ -38,6 +46,12 @@ class VoiceAssistant(
             isTtsReady =
                 result != TextToSpeech.LANG_MISSING_DATA &&
                 result != TextToSpeech.LANG_NOT_SUPPORTED
+
+            if (!isTtsReady) {
+                Log.e(TAG, "Hindi TTS language unavailable")
+            }
+        } else {
+            Log.e(TAG, "TextToSpeech initialization failed")
         }
     }
 
@@ -50,6 +64,8 @@ class VoiceAssistant(
                     null,
                     "SATHI_AI"
                 )
+            } else {
+                Log.e(TAG, "TTS is not ready")
             }
         }
     }
@@ -84,6 +100,11 @@ class VoiceAssistant(
                 RecognizerIntent.EXTRA_PARTIAL_RESULTS,
                 false
             )
+
+            putExtra(
+                RecognizerIntent.EXTRA_MAX_RESULTS,
+                1
+            )
         }
 
         speechRecognizer?.setRecognitionListener(
@@ -116,12 +137,12 @@ class VoiceAssistant(
                 override fun onEndOfSpeech() {}
 
                 override fun onError(error: Int) {
-                    Log.e(
-                        "SATHI_SPEECH",
-                        "Speech recognition error: $error"
-                    )
 
-                    speak("आवाज पहचानने में समस्या हुई, दोबारा बोलिए")
+                    Log.e(TAG, "Speech recognition error: $error")
+
+                    speak(
+                        "आवाज पहचानने में समस्या हुई, दोबारा बोलिए"
+                    )
                 }
 
                 override fun onPartialResults(partialResults: Bundle?) {}
@@ -152,9 +173,7 @@ class VoiceAssistant(
 
                 try {
 
-                    val url = URL(
-                        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent"
-                    )
+                    val url = URL(API_URL)
 
                     connection =
                         (url.openConnection() as HttpURLConnection).apply {
@@ -168,7 +187,7 @@ class VoiceAssistant(
 
                             setRequestProperty(
                                 "Content-Type",
-                                "application/json"
+                                "application/json; charset=UTF-8"
                             )
 
                             setRequestProperty(
@@ -177,13 +196,18 @@ class VoiceAssistant(
                             )
                         }
 
+                    val prompt =
+                        "तुम Sathi AI नाम के हिंदी वॉइस असिस्टेंट हो। " +
+                        "हमेशा सरल, स्पष्ट और स्वाभाविक हिंदी में जवाब दो। " +
+                        "यूज़र से दोस्त की तरह बातचीत करो। " +
+                        "जहाँ जरूरी हो वहाँ विस्तार से समझाओ, " +
+                        "अन्यथा जवाब संक्षिप्त रखो। " +
+                        "यूज़र का सवाल: $question"
+
                     val parts = JSONArray().put(
                         JSONObject().put(
                             "text",
-                            "तुम Sathi AI नाम के हिंदी वॉइस असिस्टेंट हो। " +
-                            "सरल, स्पष्ट और बातचीत वाली हिंदी में जवाब दो। " +
-                            "जवाब उपयोगी और संक्षिप्त रखो। " +
-                            "यूज़र का सवाल: $question"
+                            prompt
                         )
                     )
 
@@ -221,15 +245,17 @@ class VoiceAssistant(
                                 ?: ""
                         }
 
-                    // Server error पर दोबारा कोशिश
+                    // Temporary server errors: retry
                     if (
-                        responseCode in listOf(500, 502, 503) &&
+                        responseCode in listOf(
+                            429, 500, 502, 503, 504
+                        ) &&
                         attempt < 3
                     ) {
 
                         Log.w(
-                            "SATHI_GEMINI",
-                            "Server Error $responseCode. Retry $attempt"
+                            TAG,
+                            "HTTP $responseCode. Retry $attempt"
                         )
 
                         Thread.sleep(
@@ -239,10 +265,11 @@ class VoiceAssistant(
                         continue
                     }
 
+                    // HTTP error handling
                     if (responseCode !in 200..299) {
 
                         Log.e(
-                            "SATHI_GEMINI",
+                            TAG,
                             "HTTP $responseCode: $responseText"
                         )
 
@@ -263,54 +290,65 @@ class VoiceAssistant(
                             429 ->
                                 "API की इस्तेमाल सीमा पूरी हो गई है। Error 429"
 
-                            503 ->
-                                "Google सर्वर अभी व्यस्त है। कुछ देर बाद कोशिश करें। Error 503"
-
-                            500, 502 ->
-                                "Google सर्वर में समस्या है। Error $responseCode"
+                            500, 502, 503, 504 ->
+                                "Google सर्वर में समस्या है। कुछ देर बाद कोशिश करें। Error $responseCode"
 
                             else ->
-                                "Gemini से कनेक्शन में Error $responseCode आया है"
+                                "Gemini कनेक्शन में Error $responseCode आया है"
                         }
 
                         speak(errorMessage)
                         return@execute
                     }
 
+                    // Parse Gemini response
                     val jsonResponse = JSONObject(responseText)
 
                     val candidates =
                         jsonResponse.optJSONArray("candidates")
 
-                    val answer = candidates
-                        ?.optJSONObject(0)
-                        ?.optJSONObject("content")
-                        ?.optJSONArray("parts")
-                        ?.let { responseParts ->
+                    val candidate =
+                        candidates?.optJSONObject(0)
 
-                            (0 until responseParts.length())
-                                .mapNotNull {
-                                    responseParts.optJSONObject(it)
-                                        ?.optString("text")
-                                }
-                                .filter {
-                                    it.isNotBlank()
-                                }
-                                .joinToString(" ")
-                        } ?: ""
+                    val responseParts =
+                        candidate
+                            ?.optJSONObject("content")
+                            ?.optJSONArray("parts")
+
+                    val answer = responseParts?.let { array ->
+
+                        (0 until array.length())
+                            .mapNotNull { index ->
+                                array.optJSONObject(index)
+                                    ?.optString("text")
+                                    ?.takeIf { it.isNotBlank() }
+                            }
+                            .joinToString(" ")
+
+                    } ?: ""
 
                     if (answer.isNotBlank()) {
+
+                        Log.d(TAG, "Gemini response received")
 
                         speak(answer)
 
                     } else {
 
                         Log.e(
-                            "SATHI_GEMINI",
+                            TAG,
                             "Empty response: $responseText"
                         )
 
-                        speak("Gemini से खाली जवाब मिला। दोबारा पूछिए")
+                        val blockReason = jsonResponse
+                            .optJSONObject("promptFeedback")
+                            ?.optString("blockReason")
+
+                        if (!blockReason.isNullOrBlank()) {
+                            speak("यह सवाल सुरक्षा कारणों से स्वीकार नहीं हुआ")
+                        } else {
+                            speak("Gemini से जवाब नहीं मिला। दोबारा पूछिए")
+                        }
                     }
 
                     return@execute
@@ -323,7 +361,7 @@ class VoiceAssistant(
                 } catch (e: Exception) {
 
                     Log.e(
-                        "SATHI_GEMINI",
+                        TAG,
                         "Attempt $attempt failed",
                         e
                     )
@@ -363,6 +401,8 @@ class VoiceAssistant(
         tts?.stop()
         tts?.shutdown()
         tts = null
+
+        isTtsReady = false
 
         executor.shutdownNow()
     }
