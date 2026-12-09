@@ -158,7 +158,7 @@ class VoiceAssistant(
             return
         }
 
-        speak("एक मिनट, मैं सोच रहा हूँ")
+        speak("")
 
         executor.execute {
 
