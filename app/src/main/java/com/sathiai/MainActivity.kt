@@ -1,370 +1,334 @@
+
 package com.sathiai
 
-import android.Manifest
-import android.app.Activity
+import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.os.Bundle
-import android.view.Gravity
-import android.widget.Button
-import android.widget.ImageView
-import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
+import android.os.Handler
+import android.os.Looper
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.util.Log
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
+import java.util.concurrent.Executors
 
-class MainActivity : Activity() {
-
-    private lateinit var voice: VoiceAssistant
-    private lateinit var statusText: TextView
-    private lateinit var listenButton: Button
-    private lateinit var profileImage: ImageView
-
-    private val bgColor = Color.rgb(8, 13, 18)
-    private val cardColor = Color.rgb(17, 25, 32)
-    private val accentColor = Color.rgb(65, 190, 165)
-    private val mutedColor = Color.rgb(145, 160, 170)
+class VoiceAssistant(
+    private val context: Context
+) : TextToSpeech.OnInitListener {
 
     companion object {
-        private const val MIC_PERMISSION = 101
-        private const val PROFILE_REQUEST = 102
+        private const val TAG = "SATHI_GEMINI"
+
+        private const val API_URL =
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent"
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        voice = VoiceAssistant(this)
-        createDashboard()
+    private var tts: TextToSpeech? =
+        TextToSpeech(context.applicationContext, this)
+
+    private var speechRecognizer: SpeechRecognizer? = null
+
+    private val executor = Executors.newSingleThreadExecutor()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private var isTtsReady = false
+
+    override fun onInit(status: Int) {
+        if (status == TextToSpeech.SUCCESS) {
+            val result = tts?.setLanguage(Locale("hi", "IN"))
+
+            isTtsReady =
+                result != TextToSpeech.LANG_MISSING_DATA &&
+                result != TextToSpeech.LANG_NOT_SUPPORTED
+
+            Log.d(TAG, "TTS ready: $isTtsReady")
+        }
     }
 
-    private fun createDashboard() {
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(22), dp(24), dp(22), dp(24))
-            setBackgroundColor(bgColor)
-        }
-
-        val header = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-
-        val brand = TextView(this).apply {
-            text = "SATHI AI"
-            textSize = 24f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-        }
-
-        val profileFrame = LinearLayout(this).apply {
-            gravity = Gravity.CENTER
-            background = ringBackground(Color.rgb(25, 210, 125))
-            setPadding(dp(3), dp(3), dp(3), dp(3))
-        }
-
-        profileImage = ImageView(this).apply {
-            setImageResource(android.R.drawable.ic_menu_camera)
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = roundedBackground(cardColor, 50)
-            clipToOutline = true
-            setOnClickListener { chooseProfilePhoto() }
-        }
-
-        profileFrame.addView(
-            profileImage,
-            LinearLayout.LayoutParams(dp(46), dp(46))
-        )
-
-        header.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
-        header.addView(profileFrame)
-        root.addView(header)
-
-        val profileHint = TextView(this).apply {
-            text = "Tap profile to add your photo"
-            textSize = 10f
-            setTextColor(mutedColor)
-            gravity = Gravity.END
-        }
-        root.addView(profileHint)
-
-        val heading = TextView(this).apply {
-            text = "Your Personal\nAI Companion"
-            textSize = 29f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            setLineSpacing(dp(5).toFloat(), 1f)
-        }
-        root.addView(
-            heading,
-            LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(38)
-            }
-        )
-
-        val subtitle = TextView(this).apply {
-            text = "A smarter way to interact with technology"
-            textSize = 13f
-            setTextColor(mutedColor)
-            gravity = Gravity.CENTER
-        }
-        root.addView(
-            subtitle,
-            LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(12)
-            }
-        )
-
-        val orb = TextView(this).apply {
-            text = "◉"
-            textSize = 76f
-            gravity = Gravity.CENTER
-            setTextColor(accentColor)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.rgb(15, 31, 35))
-                setStroke(dp(2), accentColor)
+    fun speak(message: String) {
+        mainHandler.post {
+            if (isTtsReady) {
+                tts?.speak(
+                    message,
+                    TextToSpeech.QUEUE_FLUSH,
+                    null,
+                    "SATHI_AI"
+                )
             }
         }
-        root.addView(
-            orb,
-            LinearLayout.LayoutParams(dp(180), dp(180)).apply {
-                topMargin = dp(38)
-                gravity = Gravity.CENTER
-            }
-        )
-
-        val ready = TextView(this).apply {
-            text = "S A T H I   I S   R E A D Y"
-            textSize = 12f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(accentColor)
-            gravity = Gravity.CENTER
-        }
-        root.addView(
-            ready,
-            LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(22)
-            }
-        )
-
-        statusText = TextView(this).apply {
-            text = "Tap below and talk to Sathi"
-            textSize = 14f
-            setTextColor(mutedColor)
-            gravity = Gravity.CENTER
-        }
-        root.addView(
-            statusText,
-            LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(12)
-            }
-        )
-
-        listenButton = Button(this).apply {
-            text = "🎙   TAP TO SPEAK"
-            textSize = 15f
-            isAllCaps = false
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(5, 20, 20))
-            background = roundedBackground(accentColor, 30)
-            setOnClickListener { checkMicPermission() }
-        }
-        root.addView(
-            listenButton,
-            LinearLayout.LayoutParams(-1, dp(58)).apply {
-                topMargin = dp(25)
-            }
-        )
-
-        val section = TextView(this).apply {
-            text = "YOUR AI CONTROL CENTER"
-            textSize = 11f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(mutedColor)
-            gravity = Gravity.CENTER
-        }
-        root.addView(
-            section,
-            LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(32)
-                bottomMargin = dp(14)
-            }
-        )
-
-        val features = listOf(
-            "◈   VOICE ASSISTANT" to "Talk naturally with Sathi",
-            "⌘   SMART AI" to "Powered by Gemini AI",
-            "◉   PRIVACY FIRST" to "Your assistant, your control"
-        )
-
-        features.forEach { item ->
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(18), dp(14), dp(18), dp(14))
-                background = roundedBackground(cardColor, 18)
-            }
-
-            val title = TextView(this).apply {
-                text = item.first
-                textSize = 14f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(accentColor)
-            }
-
-            val description = TextView(this).apply {
-                text = item.second
-                textSize = 12f
-                setTextColor(mutedColor)
-            }
-
-            card.addView(title)
-            card.addView(description)
-
-            root.addView(
-                card,
-                LinearLayout.LayoutParams(-1, -2).apply {
-                    bottomMargin = dp(10)
-                }
-            )
-        }
-
-        val footer = TextView(this).apply {
-            text = "SATHI AI  •  YOUR DIGITAL COMPANION"
-            textSize = 10f
-            setTextColor(Color.rgb(90, 110, 120))
-            gravity = Gravity.CENTER
-        }
-        root.addView(
-            footer,
-            LinearLayout.LayoutParams(-1, -2).apply {
-                topMargin = dp(12)
-            }
-        )
-
-        val scrollView = ScrollView(this).apply {
-            isFillViewport = true
-            setBackgroundColor(bgColor)
-            addView(
-                root,
-                android.view.ViewGroup.LayoutParams(-1, -2)
-            )
-        }
-
-        setContentView(scrollView)
     }
 
-    private fun chooseProfilePhoto() {
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            type = "image/*"
-        }
-        startActivityForResult(intent, PROFILE_REQUEST)
-    }
-
-    @Deprecated("Use Activity Result API in a future update")
-    override fun onActivityResult(
-        requestCode: Int,
-        resultCode: Int,
-        data: Intent?
+    fun startListening(
+        onResult: (String) -> Unit,
+        onAnswer: (String) -> Unit
     ) {
-        super.onActivityResult(requestCode, resultCode, data)
+        if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+            speak("इस फोन में आवाज पहचानने की सुविधा उपलब्ध नहीं है")
+            return
+        }
 
-        if (requestCode == PROFILE_REQUEST &&
-            resultCode == RESULT_OK
-        ) {
-            data?.data?.let { uri: Uri ->
+        speechRecognizer?.destroy()
+
+        speechRecognizer =
+            SpeechRecognizer.createSpeechRecognizer(context)
+
+        val intent = Intent(
+            RecognizerIntent.ACTION_RECOGNIZE_SPEECH
+        ).apply {
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE,
+                "hi-IN"
+            )
+            putExtra(
+                RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+            )
+            putExtra(
+                RecognizerIntent.EXTRA_PARTIAL_RESULTS,
+                false
+            )
+            putExtra(
+                RecognizerIntent.EXTRA_MAX_RESULTS,
+                1
+            )
+        }
+
+        speechRecognizer?.setRecognitionListener(
+            object : RecognitionListener {
+
+                override fun onResults(results: Bundle?) {
+                    val spokenText = results
+                        ?.getStringArrayList(
+                            SpeechRecognizer.RESULTS_RECOGNITION
+                        )
+                        ?.firstOrNull()
+
+                    if (!spokenText.isNullOrBlank()) {
+                        onResult(spokenText)
+                        requestGemini(spokenText, onAnswer)
+                    } else {
+                        speak("मुझे आपकी आवाज समझ नहीं आई")
+                    }
+                }
+
+                override fun onReadyForSpeech(params: Bundle?) {}
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+
+                override fun onError(error: Int) {
+                    Log.e(TAG, "Speech error: $error")
+                    speak("आवाज पहचानने में समस्या हुई, दोबारा बोलिए")
+                }
+            }
+        )
+
+        speechRecognizer?.startListening(intent)
+    }
+
+    // Typing से सवाल भेजने का function
+    fun askText(
+        question: String,
+        onAnswer: (String) -> Unit
+    ) {
+        if (question.isBlank()) return
+        requestGemini(question.trim(), onAnswer)
+    }
+
+    private fun requestGemini(
+        question: String,
+        onAnswer: (String) -> Unit
+    ) {
+        val apiKey = BuildConfig.GEMINI_API_KEY
+
+        if (apiKey.isBlank()) {
+            deliverAnswer(
+                "Gemini API Key नहीं मिली। बिल्ड सेटिंग चेक करें",
+                onAnswer
+            )
+            return
+        }
+
+        speak("एक मिनट, मैं सोच रहा हूँ")
+
+        executor.execute {
+
+            for (attempt in 1..3) {
+
+                var connection: HttpURLConnection? = null
+
                 try {
-                    contentResolver.takePersistableUriPermission(
-                        uri,
-                        Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    )
-                } catch (_: Exception) {
+                    connection =
+                        (URL(API_URL).openConnection() as HttpURLConnection).apply {
+                            requestMethod = "POST"
+                            connectTimeout = 20000
+                            readTimeout = 45000
+                            doOutput = true
+
+                            setRequestProperty(
+                                "Content-Type",
+                                "application/json; charset=UTF-8"
+                            )
+                            setRequestProperty(
+                                "x-goog-api-key",
+                                apiKey
+                            )
+                        }
+
+                    val prompt =
+                        "तुम Sathi AI नाम के हिंदी AI असिस्टेंट हो। " +
+                        "सरल, स्पष्ट और स्वाभाविक हिंदी में जवाब दो। " +
+                        "यूज़र से दोस्त की तरह बातचीत करो। " +
+                        "जहाँ जरूरी हो विस्तार से समझाओ। " +
+                        "यूज़र का सवाल: $question"
+
+                    val requestBody = JSONObject()
+                        .put(
+                            "contents",
+                            JSONArray().put(
+                                JSONObject().put(
+                                    "parts",
+                                    JSONArray().put(
+                                        JSONObject().put("text", prompt)
+                                    )
+                                )
+                            )
+                        )
+                        .put(
+                            "generationConfig",
+                            JSONObject().put("maxOutputTokens", 1024)
+                        )
+
+                    connection.outputStream.use {
+                        it.write(
+                            requestBody.toString()
+                                .toByteArray(Charsets.UTF_8)
+                        )
+                    }
+
+                    val code = connection.responseCode
+
+                    val response = (
+                        if (code in 200..299) {
+                            connection.inputStream
+                        } else {
+                            connection.errorStream
+                        }
+                    )?.bufferedReader()?.use { it.readText() } ?: ""
+
+                    if (
+                        code in listOf(429, 500, 502, 503, 504) &&
+                        attempt < 3
+                    ) {
+                        Log.w(TAG, "HTTP $code, retry $attempt")
+                        Thread.sleep(1500L * (1L shl (attempt - 1)))
+                        continue
+                    }
+
+                    if (code !in 200..299) {
+                        Log.e(TAG, "HTTP $code: $response")
+
+                        val error = when (code) {
+                            400 -> "रिक्वेस्ट में गलती है। Error 400"
+                            401 -> "API Key सही नहीं है। Error 401"
+                            403 -> "Gemini API की अनुमति नहीं मिली। Error 403"
+                            404 -> "Gemini मॉडल नहीं मिला। Error 404"
+                            429 -> "API की इस्तेमाल सीमा पूरी हो गई है। Error 429"
+                            500, 502, 503, 504 ->
+                                "Google सर्वर में समस्या है। Error $code"
+                            else -> "Gemini कनेक्शन में Error $code आया है"
+                        }
+
+                        deliverAnswer(error, onAnswer)
+                        return@execute
+                    }
+
+                    val json = JSONObject(response)
+
+                    val candidates = json.optJSONArray("candidates")
+                    val parts = candidates
+                        ?.optJSONObject(0)
+                        ?.optJSONObject("content")
+                        ?.optJSONArray("parts")
+
+                    val answer = parts?.let { array ->
+                        (0 until array.length())
+                            .mapNotNull { index ->
+                                array.optJSONObject(index)
+                                    ?.optString("text")
+                                    ?.takeIf { it.isNotBlank() }
+                            }
+                            .joinToString(" ")
+                    } ?: ""
+
+                    if (answer.isNotBlank()) {
+                        Log.d(TAG, "Gemini response received")
+                        deliverAnswer(answer, onAnswer)
+                    } else {
+                        deliverAnswer(
+                            "Gemini से जवाब नहीं मिला। दोबारा पूछिए",
+                            onAnswer
+                        )
+                    }
+
+                    return@execute
+
+                } catch (e: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return@execute
+
+                } catch (e: Exception) {
+                    Log.e(TAG, "Attempt $attempt failed", e)
+
+                    if (attempt < 3) {
+                        try {
+                            Thread.sleep(1500L * (1L shl (attempt - 1)))
+                        } catch (_: InterruptedException) {
+                            Thread.currentThread().interrupt()
+                            return@execute
+                        }
+                    } else {
+                        deliverAnswer(
+                            "इंटरनेट या Google सर्वर में समस्या है। बाद में कोशिश करें",
+                            onAnswer
+                        )
+                    }
+
+                } finally {
+                    connection?.disconnect()
                 }
-                profileImage.setImageURI(uri)
             }
         }
     }
 
-    private fun checkMicPermission() {
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
-            == PackageManager.PERMISSION_GRANTED
-        ) {
-            startVoice()
-        } else {
-            requestPermissions(
-                arrayOf(Manifest.permission.RECORD_AUDIO),
-                MIC_PERMISSION
-            )
-        }
-    }
-
-    private fun startVoice() {
-        statusText.text = "Listening... Speak now"
-        listenButton.isEnabled = false
-
-        try {
-            voice.startListening { result ->
-                runOnUiThread {
-                    statusText.text = result
-                    listenButton.isEnabled = true
-                }
-            }
-        } catch (e: Exception) {
-            statusText.text =
-                "Voice error: ${e.message ?: "Please try again"}"
-            listenButton.isEnabled = true
-        }
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
+    private fun deliverAnswer(
+        answer: String,
+        onAnswer: (String) -> Unit
     ) {
-        super.onRequestPermissionsResult(
-            requestCode,
-            permissions,
-            grantResults
-        )
-
-        if (requestCode == MIC_PERMISSION) {
-            if (grantResults.isNotEmpty() &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED
-            ) {
-                startVoice()
-            } else {
-                statusText.text = "Microphone permission is required"
-            }
+        mainHandler.post {
+            onAnswer(answer)
+            speak(answer)
         }
     }
 
-    private fun ringBackground(color: Int): GradientDrawable {
-        return GradientDrawable().apply {
-            shape = GradientDrawable.OVAL
-            setColor(color)
-        }
-    }
+    fun stop() {
+        speechRecognizer?.destroy()
+        speechRecognizer = null
 
-    private fun roundedBackground(
-        color: Int,
-        radius: Int
-    ): GradientDrawable {
-        return GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = dp(radius).toFloat()
-        }
-    }
+        tts?.stop()
+        tts?.shutdown()
+        tts = null
 
-    private fun dp(value: Int): Int {
-        return (value * resources.displayMetrics.density).toInt()
-    }
-
-    override fun onDestroy() {
-        voice.stop()
-        super.onDestroy()
+        isTtsReady = false
+        executor.shutdownNow()
     }
 }
