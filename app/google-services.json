@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "900532528449",
+    "project_id": "sathi-ai-assistant",
+    "storage_bucket": "sathi-ai-assistant.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:900532528449:android:4652487e2dabdd41ededc0",
+        "android_client_info": {
+          "package_name": "com.sathiai"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBXJrRQ_5Ygkx8Vb19dWFb0fjN6WZYD7RI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
