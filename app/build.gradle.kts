@@ -37,10 +37,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-compilerOptions {
-    jvmTarget.set(
-        org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
-    )
+    compilerOptions {
+        jvmTarget.set(
+            org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+        )
+    }
 }
 
 dependencies {
@@ -48,10 +49,8 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
 
-    // Firebase Email Login
     implementation(platform("com.google.firebase:firebase-bom:34.0.0"))
     implementation("com.google.firebase:firebase-auth")
 
-    // On-device Offline AI Engine
     implementation("com.google.ai.edge.litertlm:litertlm-android:0.18.0")
 }
