@@ -24,7 +24,6 @@ class VoiceAssistant(
 
     companion object {
         private const val TAG = "SATHI_GEMINI"
-
         private const val API_URL =
             "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite:generateContent"
     }
@@ -33,10 +32,8 @@ class VoiceAssistant(
         TextToSpeech(context.applicationContext, this)
 
     private var speechRecognizer: SpeechRecognizer? = null
-
     private val executor = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
-
     private var isTtsReady = false
 
     override fun onInit(status: Int) {
@@ -51,15 +48,37 @@ class VoiceAssistant(
         }
     }
 
+    // बोलने से पहले Markdown और formatting हटाना
+    private fun cleanTextForSpeech(text: String): String {
+        return text
+            .replace(Regex("```[\\s\\S]*?```"), "कोड")
+            .replace(Regex("`+"), "")
+            .replace(Regex("\\*+"), "")
+            .replace(Regex("(?m)^\\s{0,3}#{1,6}\\s*"), "")
+            .replace(Regex("(?m)^\\s*[-+>]\\s+"), "")
+            .replace(Regex("(?m)^\\s*\\d+[.)]\\s+"), "")
+            .replace(Regex("(?m)^\\s*[-*_]{3,}\\s*$"), "")
+            .replace(Regex("\\[([^\\]]+)]\\([^)]+\\)"), "$1")
+            .replace(Regex("!\\[([^\\]]*)]\\([^)]+\\)"), "$1")
+            .replace(Regex("(?m)^\\s*\\|.*\\|\\s*$"), "")
+            .replace(Regex("_+"), "")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
     fun speak(message: String) {
         mainHandler.post {
             if (isTtsReady) {
-                tts?.speak(
-                    message,
-                    TextToSpeech.QUEUE_FLUSH,
-                    null,
-                    "SATHI_AI"
-                )
+                val cleanMessage = cleanTextForSpeech(message)
+
+                if (cleanMessage.isNotBlank()) {
+                    tts?.speak(
+                        cleanMessage,
+                        TextToSpeech.QUEUE_FLUSH,
+                        null,
+                        "SATHI_AI"
+                    )
+                }
             }
         }
     }
@@ -152,7 +171,7 @@ class VoiceAssistant(
 
         if (apiKey.isBlank()) {
             deliverAnswer(
-                "Gemini API Key नहीं मिली। बिल्ड सेटिंग चेक करें",
+                "API Key नहीं मिली। बिल्ड सेटिंग चेक करें",
                 onAnswer
             )
             return
@@ -161,9 +180,7 @@ class VoiceAssistant(
         speak("")
 
         executor.execute {
-
             for (attempt in 1..3) {
-
                 var connection: HttpURLConnection? = null
 
                 try {
@@ -178,6 +195,7 @@ class VoiceAssistant(
                                 "Content-Type",
                                 "application/json; charset=UTF-8"
                             )
+
                             setRequestProperty(
                                 "x-goog-api-key",
                                 apiKey
@@ -240,12 +258,12 @@ class VoiceAssistant(
                         val error = when (code) {
                             400 -> "रिक्वेस्ट में गलती है। Error 400"
                             401 -> "API Key सही नहीं है। Error 401"
-                            403 -> "Gemini API की अनुमति नहीं मिली। Error 403"
-                            404 -> "Gemini मॉडल नहीं मिला। Error 404"
+                            403 -> "API की अनुमति नहीं मिली। Error 403"
+                            404 -> "मॉडल नहीं मिला। Error 404"
                             429 -> "API की इस्तेमाल सीमा पूरी हो गई है। Error 429"
                             500, 502, 503, 504 ->
                                 "Google सर्वर में समस्या है। Error $code"
-                            else -> "Gemini कनेक्शन में Error $code आया है"
+                            else -> "कनेक्शन में Error $code आया है"
                         }
 
                         deliverAnswer(error, onAnswer)
@@ -253,8 +271,8 @@ class VoiceAssistant(
                     }
 
                     val json = JSONObject(response)
-
                     val candidates = json.optJSONArray("candidates")
+
                     val parts = candidates
                         ?.optJSONObject(0)
                         ?.optJSONObject("content")
@@ -271,11 +289,11 @@ class VoiceAssistant(
                     } ?: ""
 
                     if (answer.isNotBlank()) {
-                        Log.d(TAG, "Gemini response received")
+                        Log.d(TAG, "AI response received")
                         deliverAnswer(answer, onAnswer)
                     } else {
                         deliverAnswer(
-                            "Gemini से जवाब नहीं मिला। दोबारा पूछिए",
+                            "जवाब नहीं मिला। दोबारा पूछिए",
                             onAnswer
                         )
                     }
