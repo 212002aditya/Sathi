@@ -6,6 +6,7 @@ plugins {
 }
 
 val geminiApiKey = System.getenv("GEMINI_API_KEY") ?: ""
+
 val escapedGeminiApiKey = geminiApiKey
     .replace("\\", "\\\\")
     .replace("\"", "\\\"")
@@ -48,6 +49,6 @@ dependencies {
     implementation("com.google.android.material:material:1.12.0")
 
     // Firebase Authentication
-    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation(platform("com.google.firebase:firebase-bom:34.0.0"))
     implementation("com.google.firebase:firebase-auth")
 }
