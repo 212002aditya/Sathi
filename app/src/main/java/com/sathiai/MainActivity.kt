@@ -35,6 +35,7 @@ class MainActivity : Activity() {
     private lateinit var root: LinearLayout
     private lateinit var content: LinearLayout
     private lateinit var statusText: TextView
+    private lateinit var chatScroll: ScrollView
 
     private var profileUri = ""
     private var currentScreen = "Home"
@@ -94,7 +95,7 @@ class MainActivity : Activity() {
 
         addHeader()
 
-        val scroll = ScrollView(this).apply {
+        chatScroll = ScrollView(this).apply {
             isFillViewport = false
             isVerticalScrollBarEnabled = false
         }
@@ -104,13 +105,13 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(18), dp(20), dp(22))
         }
 
-        scroll.addView(
+        chatScroll.addView(
             content,
             FrameLayout.LayoutParams(-1, -2)
         )
 
         root.addView(
-            scroll,
+            chatScroll,
             LinearLayout.LayoutParams(-1, 0, 1f)
         )
 
@@ -121,6 +122,13 @@ class MainActivity : Activity() {
             "History" -> buildHistory()
             "Profile" -> buildProfile()
             "Settings" -> buildSettings()
+        }
+
+        if (screen == "Chat") {
+            addChatComposer()
+            chatScroll.post {
+                chatScroll.fullScroll(View.FOCUS_DOWN)
+            }
         }
 
         addBottomNavigation()
@@ -259,147 +267,323 @@ class MainActivity : Activity() {
         )
     }
 
-    // CHAT
+    // CHATGPT STYLE CHAT SCREEN
 
     private fun buildChat() {
 
-        addText(
-            "Chat with Sathi",
-            24f,
-            white,
-            true,
-            Gravity.START,
-            5
-        )
-
         val session = getCurrentSession()
 
-        if (session.messages.isEmpty()) {
-            addText(
-                "Namaste! Main Sathi AI hoon. Aap kya jaana chahte hain?",
-                14f,
-                muted,
-                false,
-                Gravity.START,
-                15
-            )
-        } else {
-            session.messages.forEach {
-                addMessageBubble(it)
-            }
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
         }
 
-        val input = EditText(this).apply {
-            hint = "Type a message..."
-            textSize = 15f
+        val title = TextView(this).apply {
+            text = session.title.ifBlank { "New chat" }
+            textSize = 22f
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(white)
-            setHintTextColor(muted)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
-            background = rounded(bg, 18)
-            maxLines = 3
-            imeOptions = EditorInfo.IME_ACTION_SEND
-            inputType =
-                android.text.InputType.TYPE_CLASS_TEXT or
-                android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-
-            setOnEditorActionListener { _, actionId, _ ->
-                if (actionId == EditorInfo.IME_ACTION_SEND) {
-                    val message = text.toString().trim()
-                    if (message.isNotEmpty()) {
-                        text.clear()
-                        sendQuestion(message)
-                    }
-                    true
-                } else false
-            }
         }
 
-        content.addView(
-            input,
-            LinearLayout.LayoutParams(-1, dp(52)).apply {
-                topMargin = dp(16)
-            }
+        titleRow.addView(
+            title,
+            LinearLayout.LayoutParams(0, -2, 1f)
         )
 
-        content.addView(
-            makeButton("SEND") {
-                val message = input.text.toString().trim()
+        val newChat = TextView(this).apply {
+            text = "+ New"
+            textSize = 13f
+            gravity = Gravity.CENTER
+            setTextColor(bg)
+            setPadding(dp(14), dp(9), dp(14), dp(9))
+            background = rounded(accent, 22)
 
-                if (message.isNotEmpty()) {
-                    input.setText("")
-                    sendQuestion(message)
-                } else {
-                    input.error = "Message likhiye"
-                }
-            },
-            LinearLayout.LayoutParams(-1, dp(50)).apply {
-                topMargin = dp(10)
-            }
-        )
-
-        content.addView(
-            makeButton("＋  NEW CHAT") {
+            setOnClickListener {
                 currentSessionId = 0L
                 preferences.edit()
                     .putLong("current_session", 0L)
                     .apply()
+
                 showScreen("Chat")
-            },
-            LinearLayout.LayoutParams(-1, dp(48)).apply {
-                topMargin = dp(12)
+            }
+        }
+
+        titleRow.addView(newChat)
+        content.addView(titleRow)
+
+        addText(
+            "Namaste! Main Sathi AI hoon. Aap kya jaana chahte hain?",
+            13f,
+            muted,
+            false,
+            Gravity.START,
+            10
+        )
+
+        if (session.messages.isEmpty()) {
+
+            val welcome = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(18), dp(26), dp(18), dp(26))
+                background = rounded(card, 20)
+            }
+
+            val mark = TextView(this).apply {
+                text = "✦"
+                textSize = 34f
+                gravity = Gravity.CENTER
+                setTextColor(accent)
+            }
+
+            val welcomeText = TextView(this).apply {
+                text = "Ask me anything"
+                textSize = 18f
+                typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setTextColor(white)
+            }
+
+            val hint = TextView(this).apply {
+                text = "Type a message below or use the microphone."
+                textSize = 12f
+                gravity = Gravity.CENTER
+                setTextColor(muted)
+            }
+
+            welcome.addView(mark)
+            welcome.addView(welcomeText)
+            welcome.addView(hint)
+
+            content.addView(
+                welcome,
+                LinearLayout.LayoutParams(-1, -2).apply {
+                    topMargin = dp(28)
+                }
+            )
+
+        } else {
+
+            session.messages.forEach {
+                addMessageBubble(it)
+            }
+        }
+    }
+
+    // FIXED BOTTOM CHAT COMPOSER
+
+    private fun addChatComposer() {
+
+        val composer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(10), dp(7), dp(8), dp(7))
+            background = rounded(card, 24)
+        }
+
+        val input = EditText(this).apply {
+
+            hint = "Message Sathi..."
+            textSize = 14f
+
+            setTextColor(white)
+            setHintTextColor(muted)
+
+            setPadding(dp(10), dp(8), dp(8), dp(8))
+            background = rounded(bg, 18)
+
+            minLines = 1
+            maxLines = 4
+
+            imeOptions = EditorInfo.IME_ACTION_SEND
+
+            inputType =
+                android.text.InputType.TYPE_CLASS_TEXT or
+                android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
+                android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+
+            setOnEditorActionListener { _, actionId, _ ->
+
+                if (actionId == EditorInfo.IME_ACTION_SEND) {
+
+                    val question = text.toString().trim()
+
+                    if (question.isNotEmpty()) {
+                        setText("")
+                        sendQuestion(question)
+                    }
+
+                    true
+                } else {
+                    false
+                }
+            }
+        }
+
+        composer.addView(
+            input,
+            LinearLayout.LayoutParams(0, -2, 1f)
+        )
+
+        val mic = TextView(this).apply {
+
+            text = "🎙"
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setTextColor(accent)
+
+            setPadding(dp(9), dp(8), dp(9), dp(8))
+
+            setOnClickListener {
+                showScreen("Voice")
+                checkMicPermission()
+            }
+        }
+
+        composer.addView(
+            mic,
+            LinearLayout.LayoutParams(dp(42), dp(46))
+        )
+
+        val send = TextView(this).apply {
+
+            text = "➤"
+            textSize = 20f
+            gravity = Gravity.CENTER
+            setTextColor(bg)
+            background = rounded(accent, 50)
+
+            setOnClickListener {
+
+                val question = input.text.toString().trim()
+
+                if (question.isNotEmpty()) {
+                    input.setText("")
+                    sendQuestion(question)
+                } else {
+                    input.error = "Pehle message likhiye"
+                }
+            }
+        }
+
+        composer.addView(
+            send,
+            LinearLayout.LayoutParams(dp(42), dp(42))
+        )
+
+        root.addView(
+            composer,
+            LinearLayout.LayoutParams(-1, -2).apply {
+                leftMargin = dp(12)
+                rightMargin = dp(12)
+                topMargin = dp(7)
+                bottomMargin = dp(7)
             }
         )
     }
 
+    // SEND MESSAGE
+
     private fun sendQuestion(question: String) {
 
         val session = getCurrentSession()
+        val sessionId = session.id
 
         if (session.messages.isEmpty()) {
             session.title = question.take(35)
         }
 
-        session.messages.add(ChatMessage(question, true))
-        saveHistory()
+        session.messages.add(
+            ChatMessage(question, true)
+        )
 
+        saveHistory()
         showScreen("Chat")
 
         voice.askText(question) { answer ->
+
             runOnUiThread {
-                getCurrentSession().messages.add(
-                    ChatMessage(answer, false)
-                )
-                saveHistory()
-                showScreen("Chat")
+
+                val target = sessions.find {
+                    it.id == sessionId
+                }
+
+                if (target != null) {
+
+                    target.messages.add(
+                        ChatMessage(answer, false)
+                    )
+
+                    saveHistory()
+
+                    if (
+                        currentScreen == "Chat" &&
+                        currentSessionId == sessionId
+                    ) {
+                        showScreen("Chat")
+                    } else {
+                        Toast.makeText(
+                            this,
+                            "Sathi ka jawab aa gaya",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
             }
         }
     }
 
+    // MESSAGE BUBBLES
+
     private fun addMessageBubble(message: ChatMessage) {
 
-        val bubble = TextView(this).apply {
-            text = if (message.isUser) {
-                "You\n${message.text}"
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+
+            gravity = if (message.isUser) {
+                Gravity.END
             } else {
-                "Sathi AI\n${message.text}"
+                Gravity.START
             }
 
+            setPadding(dp(2), dp(4), dp(2), dp(4))
+        }
+
+        val bubble = TextView(this).apply {
+
+            text = (if (message.isUser) "You" else "Sathi AI") +
+                "\n" + message.text
+
             textSize = 14f
-            setTextColor(if (message.isUser) white else accent)
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+
+            setTextColor(
+                if (message.isUser) white
+                else Color.rgb(230, 239, 239)
+            )
+
+            setPadding(dp(14), dp(11), dp(14), dp(11))
+
             background = rounded(
                 if (message.isUser)
-                    Color.rgb(28, 52, 58)
+                    Color.rgb(28, 65, 65)
                 else
-                    Color.rgb(25, 35, 40),
-                16
+                    Color.rgb(25, 35, 42),
+                18
             )
         }
 
-        content.addView(
+        row.addView(
             bubble,
+            LinearLayout.LayoutParams(
+                (resources.displayMetrics.widthPixels * 0.78f).toInt(),
+                -2
+            )
+        )
+
+        content.addView(
+            row,
             LinearLayout.LayoutParams(-1, -2).apply {
-                bottomMargin = dp(10)
+                bottomMargin = dp(5)
             }
         )
     }
@@ -470,9 +654,13 @@ class MainActivity : Activity() {
         statusText.text = "Listening... Speak now"
 
         try {
+
             voice.startListening(
+
                 { result ->
+
                     runOnUiThread {
+
                         val session = getCurrentSession()
 
                         if (session.messages.isEmpty()) {
@@ -487,16 +675,21 @@ class MainActivity : Activity() {
                         statusText.text = "Sathi is thinking..."
                     }
                 },
+
                 { answer ->
+
                     runOnUiThread {
+
                         getCurrentSession().messages.add(
                             ChatMessage(answer, false)
                         )
+
                         saveHistory()
                         statusText.text = "Sathi is ready"
                     }
                 }
             )
+
         } catch (e: Exception) {
             statusText.text = "Voice error: ${e.message}"
         }
@@ -516,6 +709,7 @@ class MainActivity : Activity() {
         )
 
         if (sessions.isEmpty()) {
+
             addText(
                 "Abhi koi purani chat nahi hai.",
                 14f,
@@ -524,6 +718,7 @@ class MainActivity : Activity() {
                 Gravity.CENTER,
                 30
             )
+
         } else {
 
             sessions.asReversed().forEach { session ->
@@ -533,9 +728,11 @@ class MainActivity : Activity() {
                     "${session.messages.size} messages"
                 ) {
                     currentSessionId = session.id
+
                     preferences.edit()
                         .putLong("current_session", currentSessionId)
                         .apply()
+
                     showScreen("Chat")
                 }
             }
@@ -578,6 +775,7 @@ class MainActivity : Activity() {
         )
 
         val image = ImageView(this).apply {
+
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = rounded(card, 80)
             clipToOutline = true
@@ -649,7 +847,11 @@ class MainActivity : Activity() {
     ) {
         super.onActivityResult(requestCode, resultCode, data)
 
-        if (requestCode == PROFILE_REQUEST && resultCode == RESULT_OK) {
+        if (
+            requestCode == PROFILE_REQUEST &&
+            resultCode == RESULT_OK
+        ) {
+
             data?.data?.let { uri ->
 
                 try {
@@ -761,11 +963,14 @@ class MainActivity : Activity() {
             val selected = currentScreen == item.first
 
             val itemLayout = LinearLayout(this).apply {
+
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
                 isClickable = true
                 isFocusable = true
+
                 setPadding(dp(2), dp(4), dp(2), dp(4))
+
                 setOnClickListener {
                     showScreen(item.first)
                 }
@@ -784,10 +989,13 @@ class MainActivity : Activity() {
                 textSize = 10f
                 gravity = Gravity.CENTER
                 setTextColor(if (selected) accent else muted)
-                typeface = if (selected)
+
+                typeface = if (selected) {
                     Typeface.DEFAULT_BOLD
-                else
+                } else {
                     Typeface.DEFAULT
+                }
+
                 maxLines = 1
             }
 
@@ -818,7 +1026,10 @@ class MainActivity : Activity() {
     private fun getCurrentSession(): ChatSession {
 
         if (currentSessionId != 0L) {
-            sessions.find { it.id == currentSessionId }?.let {
+
+            sessions.find {
+                it.id == currentSessionId
+            }?.let {
                 return it
             }
         }
@@ -831,6 +1042,7 @@ class MainActivity : Activity() {
 
         sessions.add(session)
         currentSessionId = session.id
+
         saveHistory()
 
         return session
@@ -843,15 +1055,19 @@ class MainActivity : Activity() {
         sessions.forEach { session ->
 
             val obj = JSONObject()
+
             obj.put("id", session.id)
             obj.put("title", session.title)
 
             val messages = JSONArray()
 
             session.messages.forEach { message ->
+
                 val msg = JSONObject()
+
                 msg.put("text", message.text)
                 msg.put("user", message.isUser)
+
                 messages.put(msg)
             }
 
@@ -870,16 +1086,19 @@ class MainActivity : Activity() {
         sessions.clear()
 
         try {
+
             val saved = preferences.getString("history", "[]") ?: "[]"
             val array = JSONArray(saved)
 
             for (i in 0 until array.length()) {
 
                 val obj = array.getJSONObject(i)
+
                 val messages = mutableListOf<ChatMessage>()
                 val messageArray = obj.getJSONArray("messages")
 
                 for (j in 0 until messageArray.length()) {
+
                     val msg = messageArray.getJSONObject(j)
 
                     messages.add(
@@ -898,6 +1117,7 @@ class MainActivity : Activity() {
                     )
                 )
             }
+
         } catch (_: Exception) {
             sessions.clear()
         }
@@ -915,6 +1135,7 @@ class MainActivity : Activity() {
     ) {
 
         val text = TextView(this).apply {
+
             this.text = value
             textSize = size
             setTextColor(color)
@@ -940,12 +1161,17 @@ class MainActivity : Activity() {
     ) {
 
         val box = LinearLayout(this).apply {
+
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(13), dp(16), dp(13))
             background = rounded(card, 16)
+
             isClickable = true
             isFocusable = true
-            setOnClickListener { action() }
+
+            setOnClickListener {
+                action()
+            }
         }
 
         val heading = TextView(this).apply {
@@ -978,13 +1204,18 @@ class MainActivity : Activity() {
     ): Button {
 
         return Button(this).apply {
+
             text = title
             textSize = 13f
             isAllCaps = false
             typeface = Typeface.DEFAULT_BOLD
+
             setTextColor(bg)
             background = rounded(accent, 24)
-            setOnClickListener { action() }
+
+            setOnClickListener {
+                action()
+            }
         }
     }
 
@@ -1010,6 +1241,7 @@ class MainActivity : Activity() {
         permissions: Array<out String>,
         grantResults: IntArray
     ) {
+
         super.onRequestPermissionsResult(
             requestCode,
             permissions,
@@ -1024,6 +1256,7 @@ class MainActivity : Activity() {
             ) {
                 startVoice()
             } else {
+
                 Toast.makeText(
                     this,
                     "Microphone permission is required",
@@ -1043,22 +1276,27 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+
         if (::voice.isInitialized) {
             voice.stop()
         }
+
         super.onDestroy()
     }
 }
 
 // IDLE ROBOT ANIMATION
 
-class IdleRobotView(context: android.content.Context) : View(context) {
+class IdleRobotView(
+    context: android.content.Context
+) : View(context) {
 
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     private var animation = 0f
 
     private val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+
         duration = 3000
         repeatCount = ValueAnimator.INFINITE
 
@@ -1073,7 +1311,10 @@ class IdleRobotView(context: android.content.Context) : View(context) {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (!animator.isStarted) animator.start()
+
+        if (!animator.isStarted) {
+            animator.start()
+        }
     }
 
     override fun onDetachedFromWindow() {
@@ -1082,10 +1323,12 @@ class IdleRobotView(context: android.content.Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
+
         super.onDraw(canvas)
 
         val cx = width / 2f
         val cy = height / 2f
+
         val radius = minOf(width, height) * 0.46f
 
         val pulse = 1f + 0.025f *
@@ -1204,6 +1447,7 @@ class IdleRobotView(context: android.content.Context) : View(context) {
         paint.color = teal
 
         val smile = Path().apply {
+
             moveTo(
                 cx - radius * 0.13f,
                 cy + radius * 0.19f
